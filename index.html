@@ -250,13 +250,16 @@
     </div>
     
     <div class="bottom-nav">
-        <button class="btn btn-primary" onclick="startScanner()">📷 Scan Barcode</button>
+        <button class="btn btn-primary" onclick="openScanner()">📷 Scan Barcode</button>
     </div>
     
     <!-- Scanner Overlay -->
     <div class="scanner-container" id="scannerContainer">
-        <button class="close-scanner" onclick="stopScanner()">✕ Close</button>
-        <div id="reader"></div>
+        <button class="close-scanner" onclick="closeScanner()">✕ Close</button>
+        <div id="reader" style="width:100%;height:100%;"></div>
+        <div style="position:absolute;bottom:100px;left:0;right:0;text-align:center;">
+            <button class="btn btn-outline" onclick="manualEntry()" style="background:rgba(0,0,0,0.5);max-width:300px;">Or type barcode manually</button>
+        </div>
     </div>
     
     <!-- Add Item Modal -->
@@ -337,36 +340,55 @@
             document.getElementById('totalValue').textContent = '$' + totalVal.toFixed(2);
         }
         
-        function startScanner() {
-            document.getElementById('scannerContainer').classList.add('active');
+        function openScanner() {
+            const container = document.getElementById('scannerContainer');
+            container.classList.add('active');
             
-            html5Qrcode = new Html5Qrcode("reader");
-            html5Qrcode.start(
-                { facingMode: "environment" },
-                { fps: 10, qrbox: { width: 250, height: 250 } },
-                onScanSuccess,
-                onScanFailure
-            ).catch(err => {
-                console.error("Camera error:", err);
-                alert("Camera access failed. Please allow camera permissions.");
-                stopScanner();
-            });
+            // Wait for DOM to update
+            setTimeout(() => {
+                if (!window.html5Qrcode) {
+                    window.html5Qrcode = new Html5Qrcode("reader");
+                }
+                
+                const config = { fps: 10, qrbox: { width: 250, height: 150 } };
+                
+                window.html5Qrcode.start(
+                    { facingMode: "environment" },
+                    config,
+                    onScanSuccess,
+                    (errorMessage) => {
+                        // Silent fail - scan failures are normal
+                    }
+                ).catch((err) => {
+                    console.error("Scanner error:", err);
+                    alert("Camera error: " + err);
+                    closeScanner();
+                });
+            }, 100);
         }
         
-        function stopScanner() {
-            document.getElementById('scannerContainer').classList.remove('active');
-            if (html5Qrcode) {
-                html5Qrcode.stop().catch(() => {});
+        function closeScanner() {
+            const container = document.getElementById('scannerContainer');
+            container.classList.remove('active');
+            
+            if (window.html5Qrcode && window.html5Qrcode.isScanning) {
+                window.html5Qrcode.stop().catch(() => {});
+            }
+        }
+        
+        function manualEntry() {
+            closeScanner();
+            const barcode = prompt("Enter barcode number:");
+            if (barcode && barcode.trim()) {
+                openAddModal(barcode.trim());
             }
         }
         
         function onScanSuccess(decodedText) {
-            stopScanner();
-            openAddModal(decodedText);
-        }
-        
-        function onScanFailure(error) {
-            // Ignore scan failures
+            closeScanner();
+            // Vibrate to confirm
+            if (navigator.vibrate) navigator.vibrate(100);
+            setTimeout(() => openAddModal(decodedText), 200);
         }
         
         function openAddModal(barcode) {
@@ -458,6 +480,14 @@
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js').catch(() => {});
         }
+        
+        // Wait for html5-qrcode to load
+        function checkHtml5Qrcode() {
+            if (typeof Html5Qrcode === 'undefined') {
+                setTimeout(checkHtml5Qrcode, 100);
+            }
+        }
+        checkHtml5Qrcode();
         
         renderItems();
     </script>
