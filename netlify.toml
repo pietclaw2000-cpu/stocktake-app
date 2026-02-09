@@ -1,0 +1,14 @@
+[build]
+  command = "echo 'Static PWA - no build needed'"
+  publish = "."
+
+[build.environment]
+  NODE_VERSION = "18"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[dev]
+  command = "echo 'Open index.html directly or use a local server'"

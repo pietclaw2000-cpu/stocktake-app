@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="description" content="Scan barcodes and track inventory">
+    <title>Stock Take 📦</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --bg: #0f0f1a;
+            --card: #1a1a2e;
+            --primary: #6366f1;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --text: #e2e8f0;
+            --text-dim: #94a3b8;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+        
+        .container { max-width: 500px; margin: 0 auto; padding: 1rem; }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 0;
+            border-bottom: 1px solid #2d2d44;
+            margin-bottom: 1rem;
+        }
+        
+        h1 { font-size: 1.25rem; color: var(--primary); }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .stat-card {
+            background: var(--card);
+            padding: 0.75rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .stat-value { font-size: 1.5rem; font-weight: bold; color: var(--primary); }
+        .stat-label { font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; }
+        
+        .btn {
+            width: 100%;
+            padding: 1rem;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 0.75rem;
+            transition: transform 0.1s;
+        }
+        
+        .btn:active { transform: scale(0.98); }
+        
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-outline { background: transparent; border: 2px solid var(--card); color: var(--text); }
+        
+        .scanner-container {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #000;
+            z-index: 1000;
+        }
+        
+        .scanner-container.active { display: block; }
+        
+        #reader { width: 100%; height: 100%; }
+        
+        .close-scanner {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            z-index: 1001;
+        }
+        
+        .items-list {
+            margin-top: 1rem;
+        }
+        
+        .item {
+            background: var(--card);
+            padding: 1rem;
+            border-radius: 12px;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .item-info h3 { font-size: 1rem; margin-bottom: 0.25rem; }
+        .item-info p { font-size: 0.8rem; color: var(--text-dim); }
+        .item-qty {
+            background: var(--primary);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+        
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--card);
+            padding: 1rem;
+            display: flex;
+            gap: 0.5rem;
+            border-top: 1px solid #2d2d44;
+        }
+        
+        .bottom-nav .btn { margin: 0; flex: 1; padding: 0.75rem; }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 500;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        
+        .modal.active { display: flex; }
+        
+        .modal-content {
+            background: var(--card);
+            padding: 1.5rem;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .modal h2 { margin-bottom: 1rem; }
+        
+        input, textarea {
+            width: 100%;
+            padding: 0.75rem;
+            background: var(--bg);
+            border: 1px solid #2d2d44;
+            border-radius: 8px;
+            color: var(--text);
+            margin-bottom: 0.75rem;
+            font-size: 1rem;
+        }
+        
+        .qty-controls {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 0.75rem;
+        }
+        
+        .qty-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: var(--primary);
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: var(--text-dim);
+        }
+        
+        .search-bar {
+            margin-bottom: 1rem;
+        }
+        
+        .actions-row {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📦 Stock Take</h1>
+            <button class="btn-outline" onclick="exportCSV()" style="width:auto;padding:0.5rem 1rem;font-size:0.8rem;">Export</button>
+        </header>
+        
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-value" id="totalItems">0</div>
+                <div class="stat-label">Items</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalQuantity">0</div>
+                <div class="stat-label">Quantity</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalValue">$0</div>
+                <div class="stat-label">Est. Value</div>
+            </div>
+        </div>
+        
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="🔍 Search items..." oninput="renderItems()">
+        </div>
+        
+        <div id="itemsList" class="items-list">
+            <div class="empty-state">
+                <p>No items yet</p>
+                <p style="font-size:0.8rem;margin-top:0.5rem;">Tap "Scan Barcode" to start</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="bottom-nav">
+        <button class="btn btn-primary" onclick="startScanner()">📷 Scan Barcode</button>
+    </div>
+    
+    <!-- Scanner Overlay -->
+    <div class="scanner-container" id="scannerContainer">
+        <button class="close-scanner" onclick="stopScanner()">✕ Close</button>
+        <div id="reader"></div>
+    </div>
+    
+    <!-- Add Item Modal -->
+    <div class="modal" id="addModal">
+        <div class="modal-content">
+            <h2>Add Item</h2>
+            
+            <input type="text" id="itemBarcode" placeholder="Barcode" readonly>
+            <input type="text" id="itemName" placeholder="Item name">
+            <textarea id="itemNotes" placeholder="Notes (optional)" rows="2"></textarea>
+            
+            <label style="color:var(--text-dim);font-size:0.8rem;">Quantity</label>
+            <div class="qty-controls">
+                <button class="qty-btn" onclick="adjustQty(-1)">−</button>
+                <span style="font-size:1.5rem;font-weight:bold;" id="itemQty">1</span>
+                <button class="qty-btn" onclick="adjustQty(1)">+</button>
+            </div>
+            
+            <input type="number" id="itemPrice" placeholder="Unit price (optional)" step="0.01">
+            
+            <button class="btn btn-success" onclick="saveItem()">Save Item</button>
+            <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+    
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script>
+        let items = JSON.parse(localStorage.getItem('stocktake_items') || '[]');
+        let html5Qrcode = null;
+        let currentQty = 1;
+        
+        function saveItems() {
+            localStorage.setItem('stocktake_items', JSON.stringify(items));
+            renderItems();
+        }
+        
+        function renderItems() {
+            const list = document.getElementById('itemsList');
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            
+            const filtered = items.filter(i => 
+                i.name.toLowerCase().includes(search) || 
+                i.barcode.includes(search)
+            );
+            
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <p>${items.length === 0 ? 'No items yet' : 'No matches found'}</p>
+                        ${items.length === 0 ? '<p style="font-size:0.8rem;margin-top:0.5rem;">Tap "Scan Barcode" to start</p>' : ''}
+                    </div>
+                `;
+                return;
+            }
+            
+            list.innerHTML = filtered.map(item => `
+                <div class="item">
+                    <div class="item-info">
+                        <h3>${item.name}</h3>
+                        <p>${item.barcode}</p>
+                        ${item.notes ? `<p style="font-size:0.75rem;margin-top:0.25rem;">${item.notes}</p>` : ''}
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="item-qty">${item.qty}</div>
+                        <div style="display:flex;gap:0.25rem;margin-top:0.5rem;">
+                            <button onclick="updateQty('${item.id}', -1)" style="background:#333;border:none;color:white;padding:0.25rem 0.5rem;border-radius:4px;">−</button>
+                            <button onclick="updateQty('${item.id}', 1)" style="background:#333;border:none;color:white;padding:0.25rem 0.5rem;border-radius:4px;">+</button>
+                            <button onclick="deleteItem('${item.id}')" style="background:#ef4444;border:none;color:white;padding:0.25rem 0.5rem;border-radius:4px;">🗑</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            // Update stats
+            document.getElementById('totalItems').textContent = items.length;
+            document.getElementById('totalQuantity').textContent = items.reduce((sum, i) => sum + i.qty, 0);
+            const totalVal = items.reduce((sum, i) => sum + (i.qty * (i.price || 0)), 0);
+            document.getElementById('totalValue').textContent = '$' + totalVal.toFixed(2);
+        }
+        
+        function startScanner() {
+            document.getElementById('scannerContainer').classList.add('active');
+            
+            html5Qrcode = new Html5Qrcode("reader");
+            html5Qrcode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                onScanSuccess,
+                onScanFailure
+            ).catch(err => {
+                console.error("Camera error:", err);
+                alert("Camera access failed. Please allow camera permissions.");
+                stopScanner();
+            });
+        }
+        
+        function stopScanner() {
+            document.getElementById('scannerContainer').classList.remove('active');
+            if (html5Qrcode) {
+                html5Qrcode.stop().catch(() => {});
+            }
+        }
+        
+        function onScanSuccess(decodedText) {
+            stopScanner();
+            openAddModal(decodedText);
+        }
+        
+        function onScanFailure(error) {
+            // Ignore scan failures
+        }
+        
+        function openAddModal(barcode) {
+            document.getElementById('itemBarcode').value = barcode;
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemNotes').value = '';
+            document.getElementById('itemPrice').value = '';
+            currentQty = 1;
+            document.getElementById('itemQty').textContent = '1';
+            document.getElementById('addModal').classList.add('active');
+        }
+        
+        function closeModal() {
+            document.getElementById('addModal').classList.remove('active');
+        }
+        
+        function adjustQty(delta) {
+            currentQty = Math.max(1, currentQty + delta);
+            document.getElementById('itemQty').textContent = currentQty;
+        }
+        
+        function saveItem() {
+            const name = document.getElementById('itemName').value.trim();
+            if (!name) {
+                alert('Please enter an item name');
+                return;
+            }
+            
+            const existing = items.find(i => i.barcode === document.getElementById('itemBarcode').value);
+            if (existing) {
+                existing.qty += currentQty;
+                if (document.getElementById('itemNotes').value) existing.notes = document.getElementById('itemNotes').value;
+                if (document.getElementById('itemPrice').value) existing.price = parseFloat(document.getElementById('itemPrice').value);
+            } else {
+                items.push({
+                    id: Date.now().toString(),
+                    barcode: document.getElementById('itemBarcode').value,
+                    name: name,
+                    notes: document.getElementById('itemNotes').value.trim(),
+                    qty: currentQty,
+                    price: parseFloat(document.getElementById('itemPrice').value) || 0,
+                    createdAt: new Date().toISOString()
+                });
+            }
+            
+            saveItems();
+            closeModal();
+        }
+        
+        function updateQty(id, delta) {
+            const item = items.find(i => i.id === id);
+            if (item) {
+                item.qty += delta;
+                if (item.qty <= 0) {
+                    deleteItem(id);
+                } else {
+                    saveItems();
+                }
+            }
+        }
+        
+        function deleteItem(id) {
+            if (confirm('Delete this item?')) {
+                items = items.filter(i => i.id !== id);
+                saveItems();
+            }
+        }
+        
+        function exportCSV() {
+            if (items.length === 0) {
+                alert('No items to export');
+                return;
+            }
+            
+            let csv = 'Name,Barcode,Quantity,Price,Notes,Date\n';
+            items.forEach(item => {
+                csv += `"${item.name}","${item.barcode}",${item.qty},${item.price},"${item.notes || ''}","${item.createdAt}"\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'stocktake-' + new Date().toISOString().split('T')[0] + '.csv';
+            a.click();
+        }
+        
+        // PWA Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+        
+        renderItems();
+    </script>
+</body>
+</html>
